@@ -1,14 +1,44 @@
 {
-  "updated_at": "2026-12-10",
+  "updated_at": "2026-12-11",
   "records": [
     {
       "area": "新潟市中央区",
-      "store": "テスト店舗",
+      "store": "テスト店舗A",
       "item": "卵",
       "price": 258,
       "unit": "1パック",
       "tax": "税込",
-      "checked_at": "2026-12-10",
+      "checked_at": "2026-12-11",
+      "period": "動作確認用"
+    },
+    {
+      "area": "新潟市中央区",
+      "store": "テスト店舗B",
+      "item": "卵",
+      "price": 238,
+      "unit": "1パック",
+      "tax": "税込",
+      "checked_at": "2026-12-11",
+      "period": "動作確認用"
+    },
+    {
+      "area": "新潟市中央区",
+      "store": "テスト店舗A",
+      "item": "牛乳",
+      "price": 198,
+      "unit": "1本",
+      "tax": "税込",
+      "checked_at": "2026-12-11",
+      "period": "動作確認用"
+    },
+    {
+      "area": "新潟市中央区",
+      "store": "テスト店舗B",
+      "item": "食パン",
+      "price": 128,
+      "unit": "1袋",
+      "tax": "税込",
+      "checked_at": "2026-12-11",
       "period": "動作確認用"
     }
   ]
