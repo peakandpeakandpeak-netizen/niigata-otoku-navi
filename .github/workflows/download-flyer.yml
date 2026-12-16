@@ -1,0 +1,27 @@
+
+name: 原信チラシ画像ダウンロードテスト
+
+on:
+  workflow_dispatch:
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: GitHubからファイルを取得
+        uses: actions/checkout@v4
+
+      - name: Pythonを準備
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: チラシ画像をダウンロード
+        run: python scripts/download_flyer.py
+
+      - name: 画像を保存
+        uses: actions/upload-artifact@v4
+        with:
+          name: harashin-flyer
+          path: data/flyers/harashin_meike.jpg
