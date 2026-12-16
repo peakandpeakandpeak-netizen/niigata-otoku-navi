@@ -1,0 +1,32 @@
+
+name: 原信チラシOCR読み取りテスト
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ocr:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: GitHubからファイルを取得
+        uses: actions/checkout@v4
+
+      - name: Pythonを準備
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: OCRソフトをインストール
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-jpn
+
+      - name: OCRを実行
+        run: python scripts/ocr_flyer.py
+
+      - name: 読み取り結果を保存
+        uses: actions/upload-artifact@v4
+        with:
+          name: harashin-ocr-result
+          path: data/ocr/harashin_meike.txt
