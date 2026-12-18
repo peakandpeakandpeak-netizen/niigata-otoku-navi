@@ -22,6 +22,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y tesseract-ocr tesseract-ocr-jpn
 
+      - name: 画像加工ソフトをインストール
+        run: pip install Pillow
+
       - name: チラシ画像をダウンロード
         run: python scripts/download_flyer.py
 
@@ -32,4 +35,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: harashin-ocr-result
-          path: data/ocr/harashin_meike.txt
+          path: |
+            data/ocr/harashin_meike.txt
+            data/ocr/harashin_meike.csv
+            data/ocr/processed_flyer.png
