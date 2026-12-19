@@ -36,6 +36,6 @@ jobs:
         with:
           name: harashin-ocr-result
           path: |
-            data/ocr/harashin_meike.txt
             data/ocr/harashin_meike.csv
-            data/ocr/processed_flyer.png
+            data/ocr/*.txt
+            data/ocr/regions/*.png
