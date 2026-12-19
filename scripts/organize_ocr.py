@@ -6,17 +6,22 @@ import re
 input_dir = Path("data/ocr")
 output_file = input_dir / "product_candidates.csv"
 
-files = [
-    ("左側", input_dir / "左側.txt"),
-    ("中央", input_dir / "中央.txt"),
-    ("右上カタログ", input_dir / "右上カタログ.txt"),
+regions = [
+    "左上",
+    "左下",
+    "中央上",
+    "中央下",
+    "右上",
+    "右下",
 ]
 
 rows = []
 
-for area, file_path in files:
+for region in regions:
+    file_path = input_dir / f"{region}.txt"
+
     if not file_path.exists():
-        print(f"ファイルがありません: {file_path}")
+        print(f"読み取りファイルなし: {file_path}")
         continue
 
     text = file_path.read_text(encoding="utf-8")
@@ -29,23 +34,23 @@ for area, file_path in files:
 
         price = ""
 
-        # 日付・内容量・商品番号らしい行は価格候補にしない
+        # 日付、商品番号、内容量などは価格候補から除外
         excluded = re.search(
             r"\d{4}[./年]|"
             r"\d{1,2}/\d{1,2}|"
             r"までこの価格|"
             r"商品番号|"
-            r"\d+\s*(?:g|kg|ml|L|個|袋|本|缶|枚)",
+            r"\d+\s*(?:g|kg|ml|個|袋|本|缶|枚)",
             line,
             re.IGNORECASE
         )
 
-        # 円・税込・税別・円記号がある場合だけ価格候補にする
+        # 円・円記号・税込・税別が明記された数字を優先
         if not excluded:
             match = re.search(
-                r"(?:¥|￥)\s*([\d,]{3,})|"
-                r"([\d,]{3,})\s*円|"
-                r"([\d,]{3,})\s*(?:税込|税別)",
+                r"(?:¥|￥)\s*([\d,]{2,})|"
+                r"([\d,]{2,})\s*円|"
+                r"([\d,]{2,})\s*(?:税込|税別)",
                 line
             )
 
@@ -53,16 +58,16 @@ for area, file_path in files:
                 number = next(
                     (value for value in match.groups() if value),
                     ""
-                )
-                number = number.replace(",", "")
+                ).replace(",", "")
 
                 if number.isdigit():
                     amount = int(number)
+
                     if 10 <= amount <= 99999:
                         price = str(amount)
 
         rows.append([
-            area,
+            region,
             line,
             price,
             "要確認"
