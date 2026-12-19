@@ -31,11 +31,15 @@ jobs:
       - name: OCRを実行
         run: python scripts/ocr_flyer.py
 
+      - name: 商品候補を整理
+        run: python scripts/organize_ocr.py
+
       - name: 読み取り結果を保存
         uses: actions/upload-artifact@v4
         with:
           name: harashin-ocr-result
           path: |
+            data/ocr/product_candidates.csv
             data/ocr/harashin_meike.csv
             data/ocr/*.txt
             data/ocr/regions/*.png
