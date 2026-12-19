@@ -1,83 +1,79 @@
 
 from pathlib import Path
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 import subprocess
-import csv
-from PIL import Image, ImageOps, ImageEnhance, ImageFilter
 
-image_path = Path("data/flyers/harashin_meike.jpg")
+input_file = Path("data/flyers/harashin_meike.jpg")
 output_dir = Path("data/ocr")
 region_dir = output_dir / "regions"
 
-output_dir.mkdir(parents=True, exist_ok=True)
 region_dir.mkdir(parents=True, exist_ok=True)
 
-if not image_path.exists():
-    raise FileNotFoundError(f"画像がありません: {image_path}")
+if not input_file.exists():
+    raise FileNotFoundError(f"チラシ画像がありません: {input_file}")
 
-image = Image.open(image_path).convert("RGB")
+image = Image.open(input_file).convert("RGB")
 width, height = image.size
 
-# チラシを3つの範囲に分割
+# 商品と価格が近くなるよう、チラシを細かく分割
 regions = [
-    ("左側", 0.02, 0.05, 0.34, 0.94),
-    ("中央", 0.33, 0.05, 0.65, 0.94),
-    ("右上カタログ", 0.65, 0.05, 0.87, 0.52),
+    ("左上", 0.00, 0.00, 0.50, 0.50),
+    ("左下", 0.00, 0.50, 0.50, 1.00),
+    ("中央上", 0.33, 0.00, 0.70, 0.50),
+    ("中央下", 0.33, 0.50, 0.70, 1.00),
+    ("右上", 0.65, 0.00, 1.00, 0.50),
+    ("右下", 0.65, 0.50, 1.00, 1.00),
 ]
 
-all_results = []
+all_text = []
 
-for name, left, top, right, bottom in regions:
+for name, x1, y1, x2, y2 in regions:
     crop = image.crop((
-        int(width * left),
-        int(height * top),
-        int(width * right),
-        int(height * bottom)
+        int(width * x1),
+        int(height * y1),
+        int(width * x2),
+        int(height * y2)
     ))
 
-    # 画像を拡大して文字を見やすくする
-    crop = crop.resize((crop.width * 2, crop.height * 2))
+    # 文字を拡大して読みやすくする
+    crop = crop.resize(
+        (crop.width * 3, crop.height * 3),
+        Image.Resampling.LANCZOS
+    )
+
+    # グレースケール・コントラスト調整
     crop = ImageOps.grayscale(crop)
     crop = ImageOps.autocontrast(crop)
-    crop = ImageEnhance.Contrast(crop).enhance(1.5)
+    crop = ImageEnhance.Contrast(crop).enhance(2.0)
     crop = crop.filter(ImageFilter.SHARPEN)
 
-    processed_path = region_dir / f"{name}.png"
-    crop.save(processed_path)
+    image_path = region_dir / f"{name}.png"
+    text_path = output_dir / f"{name}.txt"
 
+    crop.save(image_path)
+
+    # 日本語OCR
     result = subprocess.run(
         [
             "tesseract",
-            str(processed_path),
+            str(image_path),
             "stdout",
-            "-l",
-            "jpn+eng",
-            "--psm",
-            "11"
+            "-l", "jpn+eng",
+            "--psm", "11"
         ],
         capture_output=True,
         text=True,
-        check=True
+        encoding="utf-8"
     )
 
-    text = result.stdout
+    text_path.write_text(result.stdout, encoding="utf-8")
+    all_text.append(f"\n===== {name} =====\n{result.stdout}")
 
-    text_file = output_dir / f"{name}.txt"
-    text_file.write_text(text, encoding="utf-8")
+    print(f"{name}: 読み取り完了")
 
-    for line in text.splitlines():
-        if line.strip():
-            all_results.append([name, line.strip()])
+(output_dir / "all_regions.txt").write_text(
+    "\n".join(all_text),
+    encoding="utf-8"
+)
 
-# 3つの範囲の結果をCSVに保存
-csv_file = output_dir / "harashin_meike.csv"
-
-with csv_file.open("w", newline="", encoding="utf-8-sig") as f:
-    writer = csv.writer(f)
-    writer.writerow(["読み取り範囲", "読み取り結果"])
-    writer.writerows(all_results)
-
-print("範囲別OCRが完了しました")
-print(f"CSV保存先: {csv_file}")
-
-for name, line in all_results:
-    print(f"[{name}] {line}")
+print("細分化OCRが完了しました")
