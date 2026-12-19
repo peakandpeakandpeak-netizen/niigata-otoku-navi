@@ -6,7 +6,6 @@ import re
 input_dir = Path("data/ocr")
 output_file = input_dir / "product_candidates.csv"
 
-# 3つのOCR結果を読み込む
 files = [
     ("左側", input_dir / "左側.txt"),
     ("中央", input_dir / "中央.txt"),
@@ -28,17 +27,39 @@ for area, file_path in files:
         if not line:
             continue
 
-        # 価格らしい数字を探す
-        prices = re.findall(
-            r"(?<!\d)(\d{1,3}(?:,\d{3})+|\d{2,5})(?:円)?",
-            line
+        price = ""
+
+        # 日付・内容量・商品番号らしい行は価格候補にしない
+        excluded = re.search(
+            r"\d{4}[./年]|"
+            r"\d{1,2}/\d{1,2}|"
+            r"までこの価格|"
+            r"商品番号|"
+            r"\d+\s*(?:g|kg|ml|L|個|袋|本|缶|枚)",
+            line,
+            re.IGNORECASE
         )
 
-        # 商品名らしい文字列と価格候補を保存
-        price = prices[-1] if prices else ""
+        # 円・税込・税別・円記号がある場合だけ価格候補にする
+        if not excluded:
+            match = re.search(
+                r"(?:¥|￥)\s*([\d,]{3,})|"
+                r"([\d,]{3,})\s*円|"
+                r"([\d,]{3,})\s*(?:税込|税別)",
+                line
+            )
 
-        if price:
-            price = price.replace(",", "")
+            if match:
+                number = next(
+                    (value for value in match.groups() if value),
+                    ""
+                )
+                number = number.replace(",", "")
+
+                if number.isdigit():
+                    amount = int(number)
+                    if 10 <= amount <= 99999:
+                        price = str(amount)
 
         rows.append([
             area,
@@ -47,7 +68,6 @@ for area, file_path in files:
             "要確認"
         ])
 
-# CSVに保存
 with output_file.open("w", newline="", encoding="utf-8-sig") as f:
     writer = csv.writer(f)
     writer.writerow([
