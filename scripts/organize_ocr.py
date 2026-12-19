@@ -1,4 +1,3 @@
-
 from pathlib import Path
 import csv
 import re
@@ -6,22 +5,22 @@ import re
 input_dir = Path("data/ocr")
 output_file = input_dir / "product_candidates.csv"
 
-regions = [
-    "左上",
-    "左下",
-    "中央上",
-    "中央下",
-    "右上",
-    "右下",
+files = [
+    ("左側", input_dir / "左側.txt"),
+    ("中央", input_dir / "中央.txt"),
+    ("右上カタログ", input_dir / "右上カタログ.txt"),
 ]
 
 rows = []
 
-for region in regions:
-    file_path = input_dir / f"{region}.txt"
+# 円表示や価格らしい数字を探す
+price_pattern = re.compile(
+    r"(?:[¥￥]\s*|)(\d{1,2},?\d{3})(?:\s*円)?"
+)
 
+for area, file_path in files:
     if not file_path.exists():
-        print(f"読み取りファイルなし: {file_path}")
+        print(f"ファイルがありません: {file_path}")
         continue
 
     text = file_path.read_text(encoding="utf-8")
@@ -32,42 +31,22 @@ for region in regions:
         if not line:
             continue
 
+        # 日付や商品番号らしい行は除外
+        if re.search(r"20\d{2}|商品番号|JAN|TEL", line):
+            continue
+
+        matches = price_pattern.findall(line)
+
         price = ""
+        if matches:
+            candidate = matches[-1].replace(",", "")
 
-        # 日付、商品番号、内容量などは価格候補から除外
-        excluded = re.search(
-            r"\d{4}[./年]|"
-            r"\d{1,2}/\d{1,2}|"
-            r"までこの価格|"
-            r"商品番号|"
-            r"\d+\s*(?:g|kg|ml|個|袋|本|缶|枚)",
-            line,
-            re.IGNORECASE
-        )
-
-        # 円・円記号・税込・税別が明記された数字を優先
-        if not excluded:
-            match = re.search(
-                r"(?:¥|￥)\s*([\d,]{2,})|"
-                r"([\d,]{2,})\s*円|"
-                r"([\d,]{2,})\s*(?:税込|税別)",
-                line
-            )
-
-            if match:
-                number = next(
-                    (value for value in match.groups() if value),
-                    ""
-                ).replace(",", "")
-
-                if number.isdigit():
-                    amount = int(number)
-
-                    if 10 <= amount <= 99999:
-                        price = str(amount)
+            # 50円～99999円の範囲だけ候補にする
+            if candidate.isdigit() and 50 <= int(candidate) <= 99999:
+                price = candidate
 
         rows.append([
-            region,
+            area,
             line,
             price,
             "要確認"
