@@ -13,9 +13,14 @@ files = [
 
 rows = []
 
-# 円表示や価格らしい数字を探す
-price_pattern = re.compile(
-    r"(?:[¥￥]\s*|)(\d{1,2},?\d{3})(?:\s*円)?"
+# 価格表示の後にある数字を探す
+price_after_label = re.compile(
+    r"(?:本体価格|税込価格|税抜価格|価格)\s*[:：]?\s*([0-9,]{2,7})"
+)
+
+# 数字の後ろに円がある場合
+price_before_yen = re.compile(
+    r"([0-9,]{2,7})\s*円"
 )
 
 for area, file_path in files:
@@ -31,19 +36,26 @@ for area, file_path in files:
         if not line:
             continue
 
-        # 日付や商品番号らしい行は除外
-        if re.search(r"20\d{2}|商品番号|JAN|TEL", line):
-            continue
-
-        matches = price_pattern.findall(line)
-
         price = ""
-        if matches:
-            candidate = matches[-1].replace(",", "")
 
-            # 50円～99999円の範囲だけ候補にする
-            if candidate.isdigit() and 50 <= int(candidate) <= 99999:
-                price = candidate
+        # 価格表示の後ろの数字を優先
+        match = price_after_label.search(line)
+
+        if match:
+            price = match.group(1).replace(",", "")
+        else:
+            match = price_before_yen.search(line)
+            if match:
+                price = match.group(1).replace(",", "")
+
+        # 価格候補として妥当な範囲か確認
+        if price:
+            try:
+                value = int(price)
+                if not 50 <= value <= 99999:
+                    price = ""
+            except ValueError:
+                price = ""
 
         rows.append([
             area,
