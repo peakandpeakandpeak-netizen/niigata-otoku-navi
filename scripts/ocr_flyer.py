@@ -1,4 +1,3 @@
-
 from pathlib import Path
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 import subprocess
@@ -15,7 +14,6 @@ if not input_file.exists():
 image = Image.open(input_file).convert("RGB")
 width, height = image.size
 
-# 商品と価格が近くなるよう、チラシを細かく分割
 regions = [
     ("左上", 0.00, 0.00, 0.50, 0.50),
     ("左下", 0.00, 0.50, 0.50, 1.00),
@@ -35,28 +33,19 @@ for name, x1, y1, x2, y2 in regions:
         int(height * y2)
     ))
 
-    # 文字を拡大して読みやすくする
     crop = crop.resize(
         (crop.width * 3, crop.height * 3),
         Image.Resampling.LANCZOS
     )
 
-    # グレースケール・コントラスト調整
-    crop = ImageOps.grayscale(crop)
-    crop = ImageOps.autocontrast(crop)
-    crop = ImageEnhance.Contrast(crop).enhance(2.0)
-    crop = crop.filter(ImageFilter.SHARPEN)
+    # 1. カラー画像でOCR
+    color_path = region_dir / f"{name}_カラー.png"
+    crop.save(color_path)
 
-    image_path = region_dir / f"{name}.png"
-    text_path = output_dir / f"{name}.txt"
-
-    crop.save(image_path)
-
-    # 日本語OCR
-    result = subprocess.run(
+    color_result = subprocess.run(
         [
             "tesseract",
-            str(image_path),
+            str(color_path),
             "stdout",
             "-l", "jpn+eng",
             "--psm", "11"
@@ -66,14 +55,49 @@ for name, x1, y1, x2, y2 in regions:
         encoding="utf-8"
     )
 
-    text_path.write_text(result.stdout, encoding="utf-8")
-    all_text.append(f"\n===== {name} =====\n{result.stdout}")
+    # 2. 白黒画像でOCR
+    gray = ImageOps.grayscale(crop)
+    gray = ImageOps.autocontrast(gray)
+    gray = ImageEnhance.Contrast(gray).enhance(2.0)
+    gray = gray.filter(ImageFilter.SHARPEN)
 
-    print(f"{name}: 読み取り完了")
+    gray_path = region_dir / f"{name}_白黒.png"
+    gray.save(gray_path)
+
+    gray_result = subprocess.run(
+        [
+            "tesseract",
+            str(gray_path),
+            "stdout",
+            "-l", "jpn+eng",
+            "--psm", "11"
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8"
+    )
+
+    # 3. 結果を保存
+    (output_dir / f"{name}_カラー.txt").write_text(
+        color_result.stdout,
+        encoding="utf-8"
+    )
+
+    (output_dir / f"{name}_白黒.txt").write_text(
+        gray_result.stdout,
+        encoding="utf-8"
+    )
+
+    all_text.append(
+        f"\n===== {name} カラー =====\n{color_result.stdout}"
+        f"\n===== {name} 白黒 =====\n{gray_result.stdout}"
+    )
+
+    print(f"{name}: カラー・白黒の読み取り完了")
 
 (output_dir / "all_regions.txt").write_text(
     "\n".join(all_text),
     encoding="utf-8"
 )
 
-print("細分化OCRが完了しました")
+print("カラー・白黒の比較OCRが完了しました")
