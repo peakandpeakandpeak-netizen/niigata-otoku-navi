@@ -5,29 +5,16 @@ import re
 input_dir = Path("data/ocr")
 output_file = input_dir / "product_candidates.csv"
 
-files = [
-    ("左側", input_dir / "左側.txt"),
-    ("中央", input_dir / "中央.txt"),
-    ("右上カタログ", input_dir / "右上カタログ.txt"),
-]
-
 rows = []
 
-# 価格表示の後にある数字を探す
-price_after_label = re.compile(
-    r"(?:本体価格|税込価格|税抜価格|価格)\s*[:：]?\s*([0-9,]{2,7})"
-)
+# OCRで作成されたテキストファイルをすべて読み込む
+files = sorted(input_dir.glob("*.txt"))
 
-# 数字の後ろに円がある場合
-price_before_yen = re.compile(
+price_pattern = re.compile(
     r"([0-9,]{2,7})\s*円"
 )
 
-for area, file_path in files:
-    if not file_path.exists():
-        print(f"ファイルがありません: {file_path}")
-        continue
-
+for file_path in files:
     text = file_path.read_text(encoding="utf-8")
 
     for line in text.splitlines():
@@ -38,40 +25,42 @@ for area, file_path in files:
 
         price = ""
 
-        # 価格表示の後ろの数字を優先
-        match = price_after_label.search(line)
+        match = price_pattern.search(line)
 
         if match:
-            price = match.group(1).replace(",", "")
-        else:
-            match = price_before_yen.search(line)
-            if match:
-                price = match.group(1).replace(",", "")
+            candidate = match.group(1).replace(",", "")
 
-        # 価格候補として妥当な範囲か確認
-        if price:
             try:
-                value = int(price)
-                if not 50 <= value <= 99999:
-                    price = ""
+                value = int(candidate)
+
+                if 50 <= value <= 99999:
+                    price = candidate
+
             except ValueError:
-                price = ""
+                pass
 
         rows.append([
-            area,
+            file_path.stem,
             line,
             price,
             "要確認"
         ])
 
-with output_file.open("w", newline="", encoding="utf-8-sig") as f:
+with output_file.open(
+    "w",
+    newline="",
+    encoding="utf-8-sig"
+) as f:
+
     writer = csv.writer(f)
+
     writer.writerow([
         "読み取り範囲",
         "商品名候補・OCR原文",
         "価格候補（円）",
         "確認状態"
     ])
+
     writer.writerows(rows)
 
 print(f"整理完了: {output_file}")
