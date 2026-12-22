@@ -1,11 +1,13 @@
-
-name: 原信チラシ画像ダウンロードテスト
+name: 原信チラシOCR読み取りテスト
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  download:
+  ocr:
     runs-on: ubuntu-latest
 
     steps:
@@ -17,11 +19,37 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: OCRソフトをインストール
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-jpn
+
+      - name: 画像加工ソフトをインストール
+        run: pip install Pillow
+
       - name: チラシ画像をダウンロード
         run: python scripts/download_flyer.py
 
-      - name: 画像を保存
+      - name: OCRを実行
+        run: python scripts/ocr_flyer.py
+
+      - name: 商品候補を整理
+        run: python scripts/organize_ocr.py
+
+      - name: 確認済み商品をJSONに変換
+        run: python scripts/csv_to_json.py
+
+      - name: 価格データをGitHubに保存
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "チラシ価格データを更新"
+
+      - name: 読み取り結果を保存
         uses: actions/upload-artifact@v4
         with:
-          name: harashin-flyer
-          path: data/flyers/harashin_meike.jpg
+          name: harashin-ocr-result
+          path: |
+            data/ocr/product_candidates.csv
+            data/ocr/harashin_meike.csv
+            data/ocr/*.txt
+            data/ocr/regions/*.png
